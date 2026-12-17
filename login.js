@@ -8,6 +8,37 @@ if (location.hostname === 'folio-app.de' && 'serviceWorker' in navigator) {
 
 const endpoint = 'https://irroinhpcoafwxwlnnbd.supabase.co/functions/v1/folio-office';
 const tokenStorage = 'folio-office-session-v1';
+// „Dieses Gerät merken“: Geräteschlüssel im Gerät (90 Tage), App-Paket im Gerät zwischengespeichert, damit der Start schnell ist.
+const deviceStorage = 'folio-office-device-v1';
+const rememberLabel = document.getElementById('remember-label');
+const readDevice = () => { try { return localStorage.getItem(deviceStorage) || ''; } catch { return ''; } };
+const deviceName = () => /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad'
+  : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Browser';
+function bundleCache(mode, value) {
+  return new Promise(resolve => {
+    let open;
+    try { open = indexedDB.open('folio-office', 1); } catch { resolve(null); return; }
+    open.onupgradeneeded = () => open.result.createObjectStore('bundle');
+    open.onerror = () => resolve(null);
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const store = db.transaction('bundle', mode === 'get' ? 'readonly' : 'readwrite').objectStore('bundle');
+        const action = mode === 'get' ? store.get('office') : mode === 'put' ? store.put(value, 'office') : store.delete('office');
+        action.onsuccess = () => { resolve(mode === 'get' ? action.result || null : true); db.close(); };
+        action.onerror = () => { resolve(null); db.close(); };
+      } catch { resolve(null); db.close(); }
+    };
+  });
+}
+async function loadBundle(session) {
+  if (!readDevice()) return request('office', null, session, 120000);
+  const [{ version }, cached] = await Promise.all([request('office-version', null, session), bundleCache('get')]);
+  if (cached?.version === version && cached.bundle?.html) return cached.bundle;
+  const bundle = await request('office', null, session, 120000);
+  await bundleCache('put', { version, bundle });
+  return bundle;
+}
 const form = document.getElementById('access');
 const notice = document.getElementById('notice');
 const accessTitle = document.getElementById('access-title');
@@ -56,6 +87,7 @@ function showForm() {
   codeTitle.textContent = mode === 'setup' ? 'Einrichtungscode' : 'Wiederherstellungscode';
   codeHint.textContent = mode === 'setup' ? 'Die acht Ziffern aus Einrichtungscode.txt.' : 'Der Code aus deinem Passwortmanager.';
   form.elements.code.value = '';
+  rememberLabel.hidden = mode !== 'login';
   setCodeVisible(false);
   form.elements.password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
   form.elements.password.minLength = mode === 'login' ? 1 : 8;
@@ -64,10 +96,10 @@ function showForm() {
   switchLink.textContent = mode === 'login' ? 'Kennwort vergessen?' : 'Zum Login';
   showNotice('');
 }
-async function request(action, fields, session = '') {
+async function request(action, fields, session = '', timeout = 20000) {
   const headers = new Headers();
   if (session) headers.set('Authorization', 'Bearer ' + session);
-  let options = { cache: 'no-store', headers, signal: AbortSignal.timeout(20000) };
+  let options = { cache: 'no-store', headers, signal: AbortSignal.timeout(timeout) };
   if (fields) {
     headers.set('Content-Type', 'application/json');
     options = { ...options, method: 'POST', body: JSON.stringify(fields) };
@@ -83,7 +115,7 @@ function forgetSession() {
 }
 async function openOffice(session) {
   const [bundle, library] = await Promise.all([
-    request('office', null, session), request('project-library', null, session),
+    loadBundle(session), request('project-library', null, session),
   ]);
   window.FOLIO_PROJECT_LIBRARY = connectProjectLibrary(library, request, session);
   const page = new DOMParser().parseFromString(bundle.html, 'text/html');
@@ -110,8 +142,10 @@ async function openOffice(session) {
     const button = event.target.querySelector('button');
     button.disabled = true;
     try {
-      await request('logout', {}, session);
+      await request('logout', { device: readDevice() }, session);
       forgetSession();
+      try { localStorage.removeItem(deviceStorage); } catch {}
+      await bundleCache('delete');
       location.reload();
     } catch {
       button.textContent = 'Abmelden erneut versuchen';
@@ -126,11 +160,15 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(form));
   const action = modeForHash();
+  fields.remember = action === 'login' && form.elements.remember.checked;
+  fields.deviceName = deviceName();
   submit.disabled = true;
   showNotice('');
   try {
     const result = await request(action, fields);
     form.reset();
+    if (result.device) { try { localStorage.setItem(deviceStorage, result.device); } catch {} }
+    else if (action !== 'login' || !fields.remember) { try { localStorage.removeItem(deviceStorage); } catch {} await bundleCache('delete'); }
     if (result.recovery) {
       form.hidden = switchLink.hidden = true;
       document.getElementById('recovery').hidden = false;
@@ -150,11 +188,27 @@ form.addEventListener('submit', async event => {
     submit.disabled = false;
   }
 });
-if (token && modeForHash() === 'login') {
+async function autoOpen() {
+  // Erst die laufende Sitzung, sonst der gemerkte Geräteschlüssel: so geht es ohne Eintippen direkt in die App.
+  if (token) {
+    try { await openOffice(token); return; }
+    catch (error) { if (error.status !== 401) throw error; forgetSession(); }
+  }
+  const device = readDevice();
+  if (!device) return;
+  try {
+    const { token: fresh } = await request('device-login', { device });
+    await openOffice(fresh);
+  } catch (error) {
+    if (error.status === 401) { try { localStorage.removeItem(deviceStorage); } catch {} await bundleCache('delete'); return; }
+    throw error;
+  }
+}
+if ((token || readDevice()) && modeForHash() === 'login') {
   submit.disabled = true;
-  openOffice(token).catch(error => {
-    if (error.status === 401) forgetSession();
-    else showNotice(error.message);
+  document.documentElement.classList.add('opening');
+  autoOpen().catch(error => showNotice(error.message)).finally(() => {
     submit.disabled = false;
+    document.documentElement.classList.remove('opening');
   });
 }

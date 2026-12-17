@@ -69,6 +69,12 @@ input:-webkit-autofill {
   -webkit-text-fill-color: var(--ink);
 }
 
+/* „Dieses Gerät merken“ */
+label.remember { display: flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; }
+label.remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--akzent); }
+/* Gemerktes Gerät: Beim automatischen Öffnen kein Formular aufblitzen lassen. */
+html.opening .access { visibility: hidden; }
+
 [hidden] { display: none !important; }
 .code-field { display: grid; gap: 5px; }
 .code-input { display: flex; gap: 6px; }
