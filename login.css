@@ -1,11 +1,13 @@
 :root {
   color-scheme: light;
-  --paper: #eee6d8;
-  --tile: #f6f0e5;
-  --ink: #0b0b0b;
-  --red: #e3352b;
-  --folio: #3c0016;
-  --line: #cdbfab;
+  /* Farbwelt Klassisch (Voreinstellung von Folio Office seit 27.11.2026) */
+  --paper: #f3f1ec;
+  --tile: #ffffff;
+  --ink: #161616;
+  --red: #f25623;
+  --folio: #4d4d4d;
+  --line: #cdcbc5;
+  --akzent: #292927;
   background: var(--paper);
   color: var(--ink);
   font: 500 16px/1.4 "Inter Tight", system-ui, sans-serif;
@@ -44,17 +46,17 @@ h1 {
   text-transform: uppercase;
   letter-spacing: -.025em;
 }
-h1 span:nth-child(2) { color: var(--red); }
+
 .access { width: 100%; max-width: 320px; padding-bottom: 3px; }
 form { display: grid; gap: 14px; }
 label { display: grid; gap: 5px; font-weight: 600; }
 input, button { font: inherit; min-height: 48px; border-radius: 9px; padding: 10px 13px; }
 input { width: 100%; min-width: 0; background: var(--tile); color: var(--ink); border: 1px solid var(--line); }
 button { background: var(--ink); color: #fff; border: 0; font-weight: 700; cursor: pointer; }
-button:hover { background: var(--red); color: #000; }
+button:hover { background: var(--akzent); color: #fff; }
 a { display: inline-block; margin-top: 14px; color: var(--ink); text-underline-offset: .2em; }
 a:hover { color: var(--folio); }
-:where(a, input, button):focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+:where(a, input, button):focus-visible { outline: 2px solid var(--akzent); outline-offset: 3px; }
 .notice { margin: 0 0 14px; font-weight: 600; }
 @media (max-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr); align-items: start; }
