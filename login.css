@@ -75,6 +75,9 @@ label.remember input { width: 20px; height: 20px; margin: 0; accent-color: var(-
 /* Gemerktes Gerät: Beim automatischen Öffnen kein Formular aufblitzen lassen. */
 html.opening .access { visibility: hidden; }
 
+/* Wie auf der Startseite von Folio Office, in beiden Farbwelten gleich: „Auf einer“ in Signature Red, der Rest schwarz. */
+h1 span:nth-child(2) { color: #E3352B; }
+
 [hidden] { display: none !important; }
 .code-field { display: grid; gap: 5px; }
 .code-input { display: flex; gap: 6px; }
