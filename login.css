@@ -14,7 +14,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-main { max-width: 1320px; margin: auto; padding: clamp(24px, 6vw, 76px); }
+main { max-width: 1320px; margin: auto; padding: clamp(24px, 6vw, 76px); padding-top: calc(clamp(24px, 6vw, 76px) + env(safe-area-inset-top)); padding-bottom: calc(clamp(24px, 6vw, 76px) + env(safe-area-inset-bottom)); }
 header { border-bottom: 1px solid var(--line); padding-bottom: clamp(16px, 3vw, 26px); }
 .wordmark {
   display: inline-flex;
